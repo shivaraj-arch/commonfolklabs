@@ -1,0 +1,41 @@
+{
+  "ticket": "tmw1j12at7baa8927fc",
+  "state": "done",
+  "reason": "",
+  "created_ist": "2026-11-04 08:29 IST",
+  "created_utc": "2026-11-04T02:59:20Z",
+  "prompt": "Necesito una herramienta de simulaci\u00f3n de circuitos digitales que utilice inteligencia artificial para crear circuitos autom\u00e1ticamente a partir de instrucciones escritas o im\u00e1genes de referencia.\n\nMi objetivo es construir y simular un **contador s\u00edncrono decimal de 4 bits (4-bit Synchronous Decade Counter)**.\n\nEl circuito debe cumplir con las siguientes caracter\u00edsticas:\n\n1. Utilizar exactamente 4 flip-flops JK.\n2. Utilizar compuertas l\u00f3gicas AND y OR para realizar las conexiones.\n3. Todos los flip-flops deben compartir una misma se\u00f1al de reloj (Clock).\n4. El contador debe realizar una secuencia binaria desde 0000 hasta 1001, equivalente a los n\u00fameros decimales del 0 al 9.\n5. Al llegar al n\u00famero 9 (1001), debe reiniciarse autom\u00e1ticamente a 0000.\n6. Las conexiones deben respetar la l\u00f3gica de un contador s\u00edncrono, realizando los cambios simult\u00e1neamente con cada pulso del reloj.\n\n**Lo que necesito de la herramienta:**\n\n- Que pueda interpretar una imagen de un circuito electr\u00f3nico y reproducir su estructura.\n- Que genere autom\u00e1ticamente el circuito completo, incluyendo componentes y conexiones.\n- Que permita visualizar y editar individualmente los componentes y cables.\n- Que incluya flip-flops JK, compuertas AND, OR, entradas l\u00f3gicas HIGH y generadores de reloj.\n- Que permita ejecutar la simulaci\u00f3n en tiempo real.\n- Que permita comprobar los estados binarios y las salidas de cada flip-flop.\n- Que pueda detectar errores de conexi\u00f3n o funcionamiento.\n- Que permita guardar y exportar el proyecto para modificarlo posteriormente.\n\nBusco preferiblemente una herramienta gratuita, que funcione desde el navegador o en Windows y que no requiera conocimientos avanzados de programaci\u00f3n.\n\n**Importante:** No quiero solamente una imagen o un diagrama ilustrativo. Necesito un circuito digital real, editable y funcional, que pueda ejecutar y comprobar mediante una simulaci\u00f3n.",
+  "inputs": {
+    "hdl": "vhdl",
+    "sim": "ghdl",
+    "synth": "yes",
+    "target": "sim"
+  },
+  "result_url": "https://commonfolklabs.com/design/r/?t=tmw1j12at7baa8927fc",
+  "public": "https://commonfolklabs.com/design/tickets/tmw1j12at7baa8927fc",
+  "files": [
+    {
+      "name": "design.vhd",
+      "size": 2468,
+      "url": "https://commonfolklabs.com/design/tickets/tmw1j12at7baa8927fc/design.vhd"
+    },
+    {
+      "name": "report.md",
+      "size": 2376,
+      "url": "https://commonfolklabs.com/design/tickets/tmw1j12at7baa8927fc/report.md"
+    },
+    {
+      "name": "schematic.svg",
+      "size": 33094,
+      "url": "https://commonfolklabs.com/design/tickets/tmw1j12at7baa8927fc/schematic.svg"
+    },
+    {
+      "name": "waveform.svg",
+      "size": 30048,
+      "url": "https://commonfolklabs.com/design/tickets/tmw1j12at7baa8927fc/waveform.svg"
+    }
+  ],
+  "total_size": 67986,
+  "hdl": "vhdl",
+  "sim": "ghdl"
+}
