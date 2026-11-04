@@ -1,0 +1,41 @@
+{
+  "ticket": "tmw1j42kjbfe0af9e4c",
+  "state": "done",
+  "reason": "",
+  "created_ist": "2026-11-04 08:33 IST",
+  "created_utc": "2026-11-04T03:03:31Z",
+  "prompt": "Build a functional digital logic circuit consisting of exactly 4 JK flip-flops, 4 two-input AND gates, and 1 two-input OR gate.\n\nConnect the components to create a synchronous 4-bit BCD decade counter. All flip-flops must share the same clock signal. Include the required HIGH logic input and use the Q and Q\u0305 outputs for the feedback connections.\n\nThe counter must follow the sequence 0000 \u2192 0001 \u2192 0010 \u2192 ... \u2192 1001 \u2192 0000.\n\nReproduce the circuit using actual editable logic components and electrical connections, not a static image. Make sure the simulation works correctly.",
+  "inputs": {
+    "hdl": "vhdl",
+    "sim": "ghdl",
+    "synth": "yes",
+    "target": "sim"
+  },
+  "result_url": "https://commonfolklabs.com/design/r/?t=tmw1j42kjbfe0af9e4c",
+  "public": "https://commonfolklabs.com/design/tickets/tmw1j42kjbfe0af9e4c",
+  "files": [
+    {
+      "name": "design.vhd",
+      "size": 4029,
+      "url": "https://commonfolklabs.com/design/tickets/tmw1j42kjbfe0af9e4c/design.vhd"
+    },
+    {
+      "name": "report.md",
+      "size": 1809,
+      "url": "https://commonfolklabs.com/design/tickets/tmw1j42kjbfe0af9e4c/report.md"
+    },
+    {
+      "name": "schematic.svg",
+      "size": 18398,
+      "url": "https://commonfolklabs.com/design/tickets/tmw1j42kjbfe0af9e4c/schematic.svg"
+    },
+    {
+      "name": "waveform.svg",
+      "size": 57252,
+      "url": "https://commonfolklabs.com/design/tickets/tmw1j42kjbfe0af9e4c/waveform.svg"
+    }
+  ],
+  "total_size": 81488,
+  "hdl": "vhdl",
+  "sim": "ghdl"
+}
