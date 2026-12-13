@@ -184,6 +184,8 @@
   .checks{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));margin:1rem 0 2rem}
   .checks .card h4{margin:0 0 .4rem;font-size:.95rem}
   .checks .card ul{margin:0;padding-left:1.1rem;color:var(--fg-2);font-size:.86rem}
+  .sub.legal{font-size:.8rem;margin-top:.6rem}
+  footer a{color:var(--fg-2)}
   footer{padding:2.6rem 0 3.4rem;border-top:1px solid var(--line);margin-top:2.5rem;color:var(--fg-2);font-size:.85rem;text-align:center}
 </style>
 </head>
@@ -214,6 +216,7 @@
         <button class="btn" id="connectBtn" type="button">Connect Supabase</button>
         <button class="btn ghost" id="logoutBtn" type="button" hidden>Disconnect</button>
       </div>
+      <p class="sub legal">Read-only access, chosen by you on Supabase's own screen. Reports stay in your browser. By connecting you agree to the <a href="/supabasedoctor/terms/">terms</a> and <a href="/supabasedoctor/privacy/">privacy policy</a>.</p>
       <div class="field" id="projField" hidden>
         <label for="projSel">Project</label>
         <select id="projSel"></select>
@@ -273,7 +276,7 @@ node bin/doctor-local.ts \
       <li>Grant revocation and MCP server setup steps</li></ul></div>
   </div>
 
-  <footer>Commonfolk Labs · Supabase Doctor &copy; 2026 · Not affiliated with Supabase.</footer>
+  <footer>Commonfolk Labs · Supabase Doctor &copy; 2026 · <a href="/supabasedoctor/privacy/">Privacy</a> · <a href="/supabasedoctor/terms/">Terms</a> · <a href="https://github.com/shivaraj-arch/supabase-doctor" rel="noopener">Source</a> · Not affiliated with Supabase.</footer>
 </div>
 <div class="tip" id="tip"></div>
 
