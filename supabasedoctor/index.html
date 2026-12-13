@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supabase Doctor — Commonfolk Labs</title>
+<meta name="description" content="A read-only check-up for your Supabase project: security holes, wasted storage, duplicate indexes, runaway cron jobs and keys leaking from your website — with the exact fix for each.">
+<meta name="theme-color" content="#ff5a5f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='15' letter-spacing='-1' fill='white'%3ECL%3C/text%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('cfl-theme');document.documentElement.setAttribute('data-theme',t||'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+<style>
+  :root{
+    --bg:#ffffff; --bg-2:#faf7fc; --fg:#191324; --fg-2:#6b6480;
+    --line:#eceaf3; --line-2:#e2def0;
+    --brand:#ff5a5f; --dani:#7c5cff; --court:#2f9bff; --market:#12b886;
+    --grad:linear-gradient(100deg,#ff5a5f 0%,#b45cff 48%,#2f9bff 100%);
+    --max:66rem;
+    --critical:#dc3c3d; --high:#f18a59; --medium:#fbb315; --low:#257de0; --info:#8a8499; --good:#0aac23;
+    --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17;
+    --code-bg:#f4f1f8;
+  }
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+    --bg:#0c0a13; --bg-2:#141020; --fg:#f3effb; --fg-2:#a59ebd;
+    --line:#221d33; --line-2:#2c2542;
+    --brand:#ff7a7f; --dani:#9b83ff; --court:#5cb3ff; --market:#2fd39a;
+    --grad:linear-gradient(100deg,#ff7a7f 0%,#c07bff 48%,#5cb3ff 100%);
+    --low:#338ced; --info:#8f88a6;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23;
+    --code-bg:#1b1629;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0c0a13; --bg-2:#141020; --fg:#f3effb; --fg-2:#a59ebd;
+    --line:#221d33; --line-2:#2c2542;
+    --brand:#ff7a7f; --dani:#9b83ff; --court:#5cb3ff; --market:#2fd39a;
+    --grad:linear-gradient(100deg,#ff7a7f 0%,#c07bff 48%,#5cb3ff 100%);
+    --low:#338ced; --info:#8f88a6;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23;
+    --code-bg:#1b1629;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 1rem}
+  @media(min-width:40rem){.wrap{padding:0 1.5rem}}
+  a{color:var(--brand)}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.84em}
+
+  header.topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.3rem 0 0;flex-wrap:wrap}
+  .brandmark{display:inline-flex;align-items:center;gap:.6rem;font-weight:700;font-size:1.02rem;text-decoration:none;color:var(--fg)}
+  .glyph{width:1.85rem;height:1.85rem;border-radius:.5rem;background:linear-gradient(135deg,#334155,#0f172a);color:#fff;display:grid;place-items:center;font-weight:800;font-size:.85rem;box-shadow:0 4px 14px -4px rgba(15,23,42,.45)}
+  .topnav{display:flex;align-items:center;gap:1.05rem;flex-wrap:wrap}
+  .topnav a{font-size:.9rem;font-weight:650;text-decoration:none;color:var(--fg-2)}
+  .topnav a.active,.topnav a:hover{color:var(--brand)}
+  .themebtn{width:2.1rem;height:2.1rem;border-radius:.55rem;padding:0;border:1px solid var(--line-2);background:var(--bg-2);color:var(--fg);display:grid;place-items:center;cursor:pointer}
+  .themebtn:hover{border-color:var(--brand);color:var(--brand)}
+  .themebtn svg{width:1.05rem;height:1.05rem}
+
+  .hero{text-align:center;padding:3.2rem 0 2.2rem}
+  .eyebrow{margin:0 0 1rem;font-size:.74rem;font-weight:750;letter-spacing:.16em;text-transform:uppercase;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1{margin:0 auto .9rem;max-width:20ch;font-size:clamp(2.1rem,6vw,3.3rem);line-height:1.05;letter-spacing:-.03em;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{margin:0 auto;max-width:56ch;color:var(--fg-2);font-size:clamp(1.02rem,2.2vw,1.18rem)}
+  .trust{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:1.3rem}
+  .trust span{font-size:.75rem;font-weight:700;color:var(--fg-2);border:1px solid var(--line-2);background:var(--bg-2);border-radius:2rem;padding:.25rem .7rem}
+
+  .start{display:grid;gap:1rem;grid-template-columns:1fr;margin:1rem 0 2.5rem}
+  @media(min-width:52rem){.start{grid-template-columns:1.25fr 1fr}}
+  .card{background:var(--bg-2);border:1px solid var(--line-2);border-radius:1.1rem;padding:1.4rem;min-width:0}
+  .card h2{margin:0 0 .3rem;font-size:1.1rem}
+  .card p.sub{margin:0 0 1rem;color:var(--fg-2);font-size:.9rem}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;font:inherit;font-size:.95rem;font-weight:700;color:#fff;background:var(--grad);border:none;border-radius:.65rem;padding:.7rem 1.25rem;cursor:pointer;box-shadow:0 8px 22px -10px var(--brand);text-decoration:none}
+  .btn:hover{filter:brightness(1.05)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed;filter:none}
+  .btn.ghost{background:var(--bg);color:var(--fg);border:1px solid var(--line-2);box-shadow:none}
+  .btn.ghost:hover{border-color:var(--brand);color:var(--brand)}
+  .field{display:flex;flex-direction:column;gap:.35rem;margin-top:1rem}
+  .field label{font-size:.72rem;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-2)}
+  .field select,.field input{font:inherit;font-size:.95rem;color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:.6rem;padding:.55rem .7rem;width:100%;min-width:0}
+  .field select:focus,.field input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
+  .inline{display:flex;gap:.5rem}
+  .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+  .chip{display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:650;background:var(--bg);border:1px solid var(--line-2);border-radius:2rem;padding:.2rem .35rem .2rem .7rem;max-width:100%}
+  .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chip button{border:none;background:none;color:var(--fg-2);cursor:pointer;font-size:1rem;line-height:1;padding:0 .2rem}
+  .note{margin:.9rem 0 0;font-size:.8rem;color:var(--fg-2)}
+  .status{margin-top:.9rem;font-size:.85rem;color:var(--fg-2);min-height:1.2em}
+  .status.err{color:var(--critical)}
+  pre.cmd{background:var(--code-bg);border:1px solid var(--line-2);border-radius:.6rem;padding:.8rem .9rem;overflow-x:auto;margin:.6rem 0 0;line-height:1.5}
+  .drop{margin-top:1rem;border:1.5px dashed var(--line-2);border-radius:.8rem;padding:1.1rem;text-align:center;color:var(--fg-2);font-size:.88rem;cursor:pointer;background:var(--bg)}
+  .drop.over{border-color:var(--brand);color:var(--brand)}
+  .row-btns{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+  .spin{display:inline-block;width:.9rem;height:.9rem;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* report */
+  #report[hidden]{display:none}
+  .banner{display:flex;gap:.6rem;align-items:center;padding:.75rem 1rem;border:1px solid var(--brand);border-radius:.8rem;background:color-mix(in srgb,var(--brand) 8%,var(--bg-2));font-size:.88rem;margin-bottom:1rem}
+  .rhead{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+  .rhead h2{margin:0;font-size:1.5rem;letter-spacing:-.01em}
+  .rhead .meta{color:var(--fg-2);font-size:.85rem}
+  .scorecard{display:grid;gap:1rem;grid-template-columns:1fr;margin-bottom:1rem}
+  @media(min-width:44rem){.scorecard{grid-template-columns:auto 1fr}}
+  .grade{display:flex;align-items:center;gap:1.1rem}
+  .ring{position:relative;width:7.5rem;height:7.5rem;flex:none}
+  .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring .g{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .ring .g b{display:block;font-size:2.3rem;line-height:1;font-weight:800}
+  .ring .g small{color:var(--fg-2);font-size:.78rem;font-variant-numeric:tabular-nums}
+  .cats{display:grid;gap:.65rem;align-content:center}
+  .cat{display:grid;grid-template-columns:6.5rem 1fr 2.5rem;gap:.7rem;align-items:center;font-size:.88rem}
+  .cat .lbl{color:var(--fg-2);font-weight:650}
+  .cat .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+  .bar{height:.5rem;border-radius:1rem;background:var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:1rem}
+  .tiles{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));margin-bottom:1rem}
+  .tile{background:var(--bg-2);border:1px solid var(--line-2);border-radius:.9rem;padding:1rem 1.1rem;min-width:0}
+  .tile .k{font-size:.72rem;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-2)}
+  .tile .v{font-size:1.6rem;font-weight:800;line-height:1.2;margin-top:.2rem;font-variant-numeric:tabular-nums}
+  .tile .d{font-size:.8rem;color:var(--fg-2);margin-top:.2rem}
+  .tile .bar{margin-top:.55rem}
+  .sevrow{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.45rem}
+  .pill{display:inline-flex;align-items:center;gap:.3rem;font-size:.7rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:.35rem;padding:.12rem .45rem;white-space:nowrap;color:var(--fg);background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+  .pill::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--c)}
+  .sec{margin:2rem 0 .8rem;display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
+  .sec h3{margin:0;font-size:1.15rem}
+  .sec .hint{font-size:.82rem;color:var(--fg-2)}
+
+  .stack{display:flex;gap:2px;height:1.1rem;border-radius:.35rem;overflow:hidden;background:var(--line)}
+  .stack i{display:block;height:100%;min-width:2px}
+  .stack i:first-child{border-radius:.35rem 0 0 .35rem}.stack i:last-child{border-radius:0 .35rem .35rem 0}
+  .legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin-top:.6rem;font-size:.82rem;color:var(--fg-2)}
+  .legend span{display:inline-flex;align-items:center;gap:.4rem}
+  .legend span::before{content:"";width:.7rem;height:.7rem;border-radius:.2rem;background:var(--c)}
+  .legend b{color:var(--fg);font-variant-numeric:tabular-nums;font-weight:650}
+  .tip{position:fixed;pointer-events:none;z-index:60;background:var(--fg);color:var(--bg);font-size:.78rem;padding:.35rem .55rem;border-radius:.4rem;white-space:nowrap;display:none}
+
+  .filters{display:flex;gap:.4rem;flex-wrap:wrap}
+  .filters button{font:inherit;font-size:.8rem;font-weight:650;color:var(--fg-2);background:var(--bg-2);border:1px solid var(--line-2);border-radius:2rem;padding:.25rem .75rem;cursor:pointer}
+  .filters button[aria-pressed="true"]{color:var(--brand);border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--bg-2))}
+  details.f{background:var(--bg-2);border:1px solid var(--line-2);border-left:4px solid var(--c);border-radius:.8rem;margin-bottom:.6rem}
+  details.f summary{list-style:none;cursor:pointer;padding:.85rem 1rem;display:grid;grid-template-columns:auto 1fr auto;gap:.75rem;align-items:center}
+  details.f summary::-webkit-details-marker{display:none}
+  details.f summary .t{font-weight:650;font-size:.95rem;min-width:0}
+  details.f summary .cg{font-size:.72rem;color:var(--fg-2);text-transform:capitalize}
+  details.f summary .save{font-size:.75rem;font-weight:700;color:var(--market);white-space:nowrap}
+  details.f .body{padding:0 1rem 1rem;font-size:.9rem}
+  details.f .body p{margin:.2rem 0 .8rem;color:var(--fg-2)}
+  .tbl{width:100%;overflow-x:auto;border:1px solid var(--line-2);border-radius:.6rem;background:var(--bg)}
+  table{border-collapse:collapse;width:100%;font-size:.8rem}
+  th,td{text-align:left;padding:.45rem .65rem;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-2);font-weight:750;white-space:nowrap;background:var(--bg-2)}
+  tr:last-child td{border-bottom:none}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td code{word-break:break-word}
+  .fix{margin-top:.8rem}
+  .fix .fh{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-2)}
+  .fix pre{background:var(--code-bg);border:1px solid var(--line-2);border-radius:.6rem;padding:.7rem .85rem;overflow-x:auto;margin:.35rem 0 0;white-space:pre}
+  .copy{font:inherit;font-size:.72rem;font-weight:700;color:var(--fg-2);background:var(--bg);border:1px solid var(--line-2);border-radius:.4rem;padding:.15rem .5rem;cursor:pointer}
+  .copy:hover{color:var(--brand);border-color:var(--brand)}
+  .warnfix{font-size:.78rem;color:var(--fg-2);margin-top:.4rem}
+  .yes{color:var(--good);font-weight:700}.no{color:var(--critical);font-weight:700}.dim{color:var(--fg-2)}
+  .domains{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))}
+  .dom h4{margin:0 0 .2rem;font-size:1rem;word-break:break-all}
+  .dom ul{list-style:none;padding:0;margin:.6rem 0 0;font-size:.84rem}
+  .dom li{display:flex;justify-content:space-between;gap:.5rem;padding:.18rem 0;border-bottom:1px dashed var(--line)}
+  .dom li:last-child{border-bottom:none}
+
+  .ready{display:grid;gap:1rem;grid-template-columns:1fr}
+  @media(min-width:52rem){.ready{grid-template-columns:16rem 1fr}}
+  .ready .facts{font-size:.84rem;min-width:0}
+  .ready .facts code{word-break:break-all}
+  .ready>div{min-width:0}
+  .ready .facts div{display:flex;justify-content:space-between;gap:.5rem;padding:.25rem 0;border-bottom:1px dashed var(--line)}
+  .ready .facts div span:last-child{text-align:right;word-break:break-all}
+  .big{font-size:2.4rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  details.chk{border-bottom:1px solid var(--line)}
+  details.chk:last-child{border-bottom:none}
+  details.chk summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1.6rem 1fr auto;gap:.6rem;align-items:start;padding:.6rem .2rem}
+  details.chk summary::-webkit-details-marker{display:none}
+  .st{width:1.4rem;height:1.4rem;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:800;color:#fff;background:var(--c)}
+  .st.hollow{background:transparent;color:var(--c);border:1.5px solid var(--c)}
+  details.chk .lbl2{font-weight:650;font-size:.92rem}
+  details.chk .det{font-size:.82rem;color:var(--fg-2);margin-top:.1rem}
+  details.chk .stt{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-2);white-space:nowrap}
+  details.chk .fix{margin:0 0 .8rem 2.2rem}
+  .checks{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));margin:1rem 0 2rem}
+  .checks .card h4{margin:0 0 .4rem;font-size:.95rem}
+  .checks .card ul{margin:0;padding-left:1.1rem;color:var(--fg-2);font-size:.86rem}
+  footer{padding:2.6rem 0 3.4rem;border-top:1px solid var(--line);margin-top:2.5rem;color:var(--fg-2);font-size:.85rem;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <a class="brandmark" href="/"><span class="glyph" aria-hidden="true">CL</span> Commonfolk&nbsp;Labs</a>
+    <nav class="topnav">
+      <a href="/">Home</a>
+      <a href="/design/">Design&nbsp;Lab</a>
+      <a href="/supabasedoctor/" class="active">Supabase&nbsp;Doctor</a>
+      <button id="themebtn" class="themebtn" type="button" aria-label="Switch light or dark theme"></button>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <p class="eyebrow">Supabase Doctor · beta</p>
+    <h1>A check-up for your Supabase project.</h1>
+    <p class="lede">Finds the security holes, wasted storage, duplicate indexes, runaway cron jobs and keys leaking from your website, then hands you the exact SQL to fix each one. It never changes anything itself.</p>
+    <div class="trust"><span>Read-only queries</span><span>Nothing stored</span><span>Fix SQL you review &amp; run</span></div>
+  </div>
+
+  <section class="start" aria-label="Run a check-up">
+    <div class="card">
+      <h2>Connect your project</h2>
+      <p class="sub">Sign in with Supabase and pick a project. Add the domains where your app runs so we can check what they expose.</p>
+      <div class="row-btns" id="connectRow">
+        <button class="btn" id="connectBtn" type="button">Connect Supabase</button>
+        <button class="btn ghost" id="logoutBtn" type="button" hidden>Disconnect</button>
+      </div>
+      <div class="field" id="projField" hidden>
+        <label for="projSel">Project</label>
+        <select id="projSel"></select>
+      </div>
+      <div class="field">
+        <label for="domIn">Your app's domains <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></label>
+        <div class="inline">
+          <input id="domIn" type="text" inputmode="url" placeholder="app.example.com" autocomplete="off">
+          <button class="btn ghost" id="domAdd" type="button">Add</button>
+        </div>
+        <div class="chips" id="domChips"></div>
+      </div>
+      <div class="row-btns"><button class="btn" id="scanBtn" type="button" disabled>Run check-up</button></div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <p class="note" id="connectNote">The doctor runs SELECT queries plus the Management API's advisor and function lists, nothing else. Your token is held encrypted in this browser tab only and is never saved on our side.</p>
+    </div>
+
+    <div class="card">
+      <h2>Or run it yourself</h2>
+      <p class="sub">Same checks from your terminal, using the Supabase CLI you're already logged into. Your data never leaves your machine.</p>
+      <pre class="cmd" id="cliCmd">git clone https://github.com/shivaraj-arch/supabase-doctor
+cd supabase-doctor
+node bin/doctor-local.ts \
+  --workdir ../my-app --ref &lt;project-ref&gt; \
+  --domain app.example.com</pre>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Open a report.json file">Drop the <b>report.json</b> here (or click) to view it. It's read in your browser and not uploaded.</div>
+      <input type="file" id="fileIn" accept="application/json,.json" hidden>
+      <div class="row-btns"><button class="btn ghost" id="sampleBtn" type="button">View a sample report</button></div>
+    </div>
+  </section>
+
+  <section id="report" hidden aria-live="polite"></section>
+
+  <div class="sec"><h3>What it checks</h3></div>
+  <div class="checks">
+    <div class="card"><h4>Security</h4><ul>
+      <li>SECURITY DEFINER functions anonymous users can call</li>
+      <li>Tables with RLS off, and personal data the public key can read</li>
+      <li>Secret keys or JWTs hard-coded in cron jobs</li>
+      <li>Secret / service_role keys shipped in your site's JavaScript</li>
+      <li>Edge functions open without JWT, dangling DNS records</li></ul></div>
+    <div class="card"><h4>Cost &amp; storage</h4><ul>
+      <li>Duplicate and never-used indexes, with the bytes you'd reclaim</li>
+      <li>Hidden bloat in <code>net._http_response</code> and cron history</li>
+      <li>Database size against your plan's cap</li>
+      <li>Edge functions nobody calls any more</li></ul></div>
+    <div class="card"><h4>Reliability</h4><ul>
+      <li>How often each cron job fires, and failures in the last 24h</li>
+      <li>High-frequency pg_net jobs that re-bloat the database</li>
+      <li>Dead rows waiting for VACUUM</li>
+      <li>Every Supabase advisor lint, grouped and explained</li></ul></div>
+    <div class="card"><h4>Third-party &amp; AI readiness</h4><ul>
+      <li>OAuth 2.1 server on, consent screen, discovery live</li>
+      <li>Asymmetric signing keys (ID tokens fail on HS256)</li>
+      <li>Client redirect URIs, dynamic registration exposure</li>
+      <li>RLS that limits what each OAuth app or AI agent can touch</li>
+      <li>Grant revocation and MCP server setup steps</li></ul></div>
+  </div>
+
+  <footer>Commonfolk Labs · Supabase Doctor &copy; 2026 · Not affiliated with Supabase.</footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+(function(){
+  var root=document.documentElement,btn=document.getElementById('themebtn');
+  var sun='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>';
+  var moon='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  function cur(){return root.getAttribute('data-theme')||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');}
+  function paint(){if(btn)btn.innerHTML=cur()==='dark'?sun:moon;}
+  if(btn)btn.addEventListener('click',function(){var n=cur()==='dark'?'light':'dark';root.setAttribute('data-theme',n);try{localStorage.setItem('cfl-theme',n);}catch(e){}paint();});
+  paint();
+})();
+
+// Base URL of the Doctor edge function (OAuth + scan API). Empty = Connect not live yet.
+var DOCTOR_API = "https://dzwcaqspftxnvernixex.supabase.co/functions/v1/doctor";
+
+(function(){
+  "use strict";
+  // ---------- helpers (all report data goes through textContent, never innerHTML) ----------
+  function h(tag, attrs){
+    var el=document.createElement(tag);
+    if(attrs) for(var k in attrs){
+      if(k==='text') el.textContent=attrs[k];
+      else if(k==='style'){ if(attrs[k]) el.setAttribute('style',attrs[k]); }
+      else if(k.slice(0,2)==='on') el.addEventListener(k.slice(2),attrs[k]);
+      else if(attrs[k]!==false && attrs[k]!=null) el.setAttribute(k,attrs[k]===true?'':attrs[k]);
+    }
+    for(var i=2;i<arguments.length;i++){var c=arguments[i]; if(c==null||c===false) continue; if(Array.isArray(c)) c.forEach(function(x){if(x!=null&&x!==false) el.append(x);}); else el.append(c);}
+    return el;
+  }
+  function $(id){return document.getElementById(id);}
+  var MB=1048576;
+  function bytes(b){b=Number(b)||0; return b>=1024*MB?(b/1024/MB).toFixed(2)+' GB':b>=MB?(b/MB).toFixed(1)+' MB':b>=1024?Math.round(b/1024)+' kB':b+' B';}
+  function n(x){return (Number(x)||0).toLocaleString('en-US');}
+  var SEV=['critical','high','medium','low','info'];
+  var SEVLBL={critical:'Critical',high:'High',medium:'Medium',low:'Low',info:'Info'};
+  function pill(sev){return h('span',{class:'pill',style:'--c:var(--'+sev+')',text:SEVLBL[sev]||sev});}
+  function scoreColor(s){return s>=90?'var(--good)':s>=75?'var(--low)':s>=60?'var(--medium)':s>=40?'var(--high)':'var(--critical)';}
+  function cell(v){
+    if(v===true) return h('span',{class:'yes',text:'yes'});
+    if(v===false) return h('span',{class:'dim',text:'no'});
+    if(v==null||v==='') return h('span',{class:'dim',text:'—'});
+    if(typeof v==='number') return document.createTextNode(v.toLocaleString('en-US'));
+    if(typeof v==='object') return h('code',{text:JSON.stringify(v)});
+    var s=String(v); return s.length>40&&/[(_.]/.test(s)?h('code',{text:s}):document.createTextNode(s);
+  }
+  function table(rows, cols, numeric){
+    if(!rows||!rows.length) return h('p',{class:'dim',text:'Nothing here.'});
+    cols=cols||Object.keys(rows.reduce(function(a,r){for(var k in r)a[k]=1;return a;},{}));
+    numeric=numeric||{};
+    return h('div',{class:'tbl'},h('table',null,
+      h('thead',null,h('tr',null,cols.map(function(c){var k=typeof c==='string'?c:c[0];return h('th',{style:numeric[k]?'text-align:right':null,text:typeof c==='string'?c.replace(/([a-z])([A-Z])/g,'$1 $2'):c[1]});}))),
+      h('tbody',null,rows.map(function(r){return h('tr',null,cols.map(function(c){var k=typeof c==='string'?c:c[0];var td=h('td',numeric[k]?{class:'num'}:null);td.append(cell(r[k]));return td;}));}))
+    ));
+  }
+  var tip=$('tip');
+  function hoverTip(el,text){
+    el.addEventListener('mousemove',function(e){tip.textContent=text;tip.style.display='block';tip.style.left=Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=(e.clientY+14)+'px';});
+    el.addEventListener('mouseleave',function(){tip.style.display='none';});
+  }
+
+  // ---------- render ----------
+  var current=null;
+  function render(r, label){
+    current=r;
+    var out=$('report'); out.textContent=''; out.hidden=false;
+    var m=r.metrics||{}, s=r.scores||{};
+    if(label) out.append(h('div',{class:'banner'},h('b',{text:label})));
+
+    out.append(h('div',{class:'rhead'},
+      h('div',null,h('h2',{text:(r.project&&r.project.name)||'Project'}),
+        h('div',{class:'meta',text:[(r.project&&r.project.ref),(r.project&&r.project.region),'scanned '+new Date(r.generatedAt).toLocaleString(),(r.tool&&r.tool.name)+' '+(r.tool&&r.tool.version)].filter(Boolean).join(' · ')})),
+      h('button',{class:'btn ghost',type:'button',onclick:download,text:'Download JSON'})
+    ));
+
+    // score
+    var C=2*Math.PI*52, pct=Math.max(0,Math.min(100,s.overall||0));
+    var ring=h('div',{class:'ring',role:'img','aria-label':'Overall score '+pct+' out of 100, grade '+s.grade});
+    ring.innerHTML='<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round"/></svg>';
+    var arc=ring.querySelectorAll('circle')[1]; arc.setAttribute('stroke',scoreColor(pct)); arc.setAttribute('stroke-dasharray',(C*pct/100)+' '+C);
+    ring.append(h('div',{class:'g'},h('div',null,h('b',{text:s.grade||'?'}),h('small',{text:pct+' / 100'}))));
+    var cats=h('div',{class:'cats'},['security','performance','cost','reliability'].map(function(k){
+      var v=s[k]||0; return h('div',{class:'cat'},h('span',{class:'lbl',text:k[0].toUpperCase()+k.slice(1)}),h('div',{class:'bar'},h('i',{style:'width:'+v+'%;background:'+scoreColor(v)})),h('span',{class:'val',text:String(v)}));
+    }));
+    var counts=m.findingCounts||{};
+    out.append(h('div',{class:'scorecard card'},
+      h('div',{class:'grade'},ring,h('div',null,h('div',{style:'font-weight:700',text:'Overall health'}),h('div',{class:'sevrow'},SEV.filter(function(x){return counts[x];}).map(function(x){var p=pill(x);p.textContent=counts[x]+' '+SEVLBL[x];return p;})))),
+      cats));
+
+    // tiles
+    var capPct=m.capPct||0;
+    out.append(h('div',{class:'tiles'},
+      h('div',{class:'tile'},h('div',{class:'k',text:'Database size'}),h('div',{class:'v',text:bytes(m.dbBytes)}),
+        h('div',{class:'bar',role:'img','aria-label':capPct+'% of cap'},h('i',{style:'width:'+Math.min(100,capPct)+'%;background:'+(capPct>=90?'var(--critical)':capPct>=75?'var(--high)':capPct>=60?'var(--medium)':'var(--good)')})),
+        h('div',{class:'d',text:capPct+'% of the '+bytes(m.capBytes)+' plan cap'})),
+      h('div',{class:'tile'},h('div',{class:'k',text:'Reclaimable'}),h('div',{class:'v',text:bytes(m.reclaimableBytes)}),h('div',{class:'d',text:'from duplicate/unused indexes and log bloat'})),
+      h('div',{class:'tile'},h('div',{class:'k',text:'Cron calls / day'}),h('div',{class:'v',text:n(m.cronCallsPerDay)}),h('div',{class:'d',text:n(m.cronJobs)+' jobs · '+n(m.failed24h)+' failed in 24h'})),
+      h('div',{class:'tile'},h('div',{class:'k',text:'Edge functions'}),h('div',{class:'v',text:n(m.edgeFunctions)}),h('div',{class:'d',text:n(m.publicFunctions)+' accept calls without a JWT'})),
+      h('div',{class:'tile'},h('div',{class:'k',text:'Index vs data'}),h('div',{class:'v',text:bytes(m.indexBytes)}),h('div',{class:'d',text:'indexes, vs '+bytes(m.tableBytes)+' of table data'}))
+    ));
+
+    // storage by schema
+    var sch=(m.schemas||[]).slice().sort(function(a,b){return b.bytes-a.bytes;});
+    if(sch.length){
+      var top=sch.slice(0,5), rest=sch.slice(5).reduce(function(a,x){return a+x.bytes;},0);
+      if(rest>0) top.push({schema:'other',bytes:rest});
+      var total=top.reduce(function(a,x){return a+x.bytes;},0)||1;
+      var stack=h('div',{class:'stack',role:'img','aria-label':'Storage by schema: '+top.map(function(x){return x.schema+' '+bytes(x.bytes);}).join(', ')});
+      top.forEach(function(x,i){var seg=h('i',{style:'flex:'+x.bytes+' 0 0;background:var(--s'+(i+1)+')'});hoverTip(seg,x.schema+': '+bytes(x.bytes)+' ('+Math.round(x.bytes/total*100)+'%)');stack.append(seg);});
+      out.append(h('div',{class:'sec'},h('h3',{text:'Where the space goes'}),h('span',{class:'hint',text:'Schemas by total size, including system schemas the Table Editor hides'})));
+      out.append(h('div',{class:'card'},stack,h('div',{class:'legend'},top.map(function(x,i){return h('span',{style:'--c:var(--s'+(i+1)+')'},x.schema+' ',h('b',{text:bytes(x.bytes)}));}))));
+    }
+
+    // findings
+    var findings=r.findings||[], filter='all';
+    var list=h('div');
+    var fbar=h('div',{class:'filters',role:'group','aria-label':'Filter findings'});
+    ['all','security','performance','cost','reliability'].forEach(function(c){
+      var cnt=c==='all'?findings.length:findings.filter(function(f){return f.category===c;}).length;
+      var b=h('button',{type:'button','aria-pressed':String(c==='all'),text:(c[0].toUpperCase()+c.slice(1))+' '+cnt,onclick:function(){filter=c;[].forEach.call(fbar.children,function(x){x.setAttribute('aria-pressed',String(x===b));});draw();}});
+      fbar.append(b);
+    });
+    function draw(){
+      list.textContent='';
+      findings.filter(function(f){return filter==='all'||f.category===filter;}).forEach(function(f,i){
+        var body=h('div',{class:'body'},h('p',{text:f.summary}));
+        if(f.evidence&&f.evidence.length) body.append(table(f.evidence,null,{rows:1,size:1,live:1,dead:1,rowsVisible:1,scansOnDropped:1,failed7d:1,runs7d:1,lastDeployDaysAgo:1,runsOnActiveDays:1}));
+        if(f.fix){
+          var pre=h('pre',{text:f.fix});
+          body.append(h('div',{class:'fix'},h('div',{class:'fh'},h('span',{text:f.fixKind==='sql'?'Fix (SQL)':'How to fix'}),
+            h('button',{class:'copy',type:'button',text:'Copy',onclick:function(e){var t=e.target;navigator.clipboard&&navigator.clipboard.writeText(f.fix).then(function(){t.textContent='Copied';setTimeout(function(){t.textContent='Copy';},1500);});}})),pre,
+            f.fixKind==='sql'?h('div',{class:'warnfix',text:'Review before running. Try it on a branch or staging project first.'}):null));
+        }
+        if(f.docs) body.append(h('p',{style:'margin-top:.8rem'},h('a',{href:f.docs,target:'_blank',rel:'noopener noreferrer',text:'Supabase docs for this check ↗'})));
+        list.append(h('details',{class:'f',style:'--c:var(--'+f.severity+')',open:i<2&&filter==='all'?true:false},
+          h('summary',null,pill(f.severity),h('div',{class:'t'},f.title,h('div',{class:'cg',text:f.category})),f.reclaimBytes?h('span',{class:'save',text:'−'+bytes(f.reclaimBytes)}):h('span')),
+          body));
+      });
+    }
+    draw();
+    out.append(h('div',{class:'sec'},h('h3',{text:'Findings'}),fbar));
+    out.append(list);
+
+    // OAuth 2.1 server / AI-agent readiness
+    if(r.oauth){
+      var o=r.oauth;
+      var ST={pass:['✓','var(--good)','Done'],fail:['✕','var(--critical)','Fix'],warn:['!','var(--medium)','Review'],todo:['','var(--info)','To do'],manual:['?','var(--low)','Check yourself']};
+      var rows=o.checklist.map(function(c){
+        var s=ST[c.status]||ST.todo;
+        return h('details',{class:'chk'},
+          h('summary',null,h('span',{class:'st'+(c.status==='todo'||c.status==='manual'?' hollow':''),style:'--c:'+s[1],'aria-hidden':'true',text:s[0]}),
+            h('div',null,h('div',{class:'lbl2',text:c.label}),h('div',{class:'det',text:c.detail})),h('span',{class:'stt',text:s[2]})),
+          c.how?h('div',{class:'fix'},h('div',{class:'fh'},h('span',{text:'How to set it up'}),h('button',{class:'copy',type:'button',text:'Copy',onclick:function(e){var t=e.target;navigator.clipboard&&navigator.clipboard.writeText(c.how).then(function(){t.textContent='Copied';setTimeout(function(){t.textContent='Copy';},1500);});}})),h('pre',{text:c.how})):null);
+      });
+      var fact=function(k,v){return h('div',null,h('span',{class:'dim',text:k}),h('span',{text:v}));};
+      out.append(h('div',{class:'sec'},h('h3',{text:'Ready for third-party apps & AI agents?'}),h('span',{class:'hint',text:'Supabase Auth as an OAuth 2.1 / OIDC provider: "Sign in with your app", MCP servers, agents'})));
+      out.append(h('div',{class:'card ready'},
+        h('div',{class:'facts'},
+          h('div',{style:'display:block;border:none;padding-bottom:.6rem'},h('div',{class:'big',text:o.score+'%'}),h('div',{class:'dim',style:'font-size:.82rem',text:'of setup steps complete'})),
+          fact('OAuth server',o.enabled?'enabled':'disabled'),
+          fact('Signing',o.signingAlgs.length?o.signingAlgs.join(', '):'HS256 (shared secret)'),
+          fact('Dynamic registration',o.dynamicRegistration==null?'—':o.dynamicRegistration?'on':'off'),
+          fact('Clients',String(o.clients.length)),
+          fact('Client-aware policies',String(o.clientAwarePolicies)),
+          fact('Active grants',o.activeGrants==null?'—':String(o.activeGrants)),
+          h('p',{class:'note'},'Discovery: ',h('code',{text:o.discoveryUrl}))),
+        h('div',null,rows)));
+      if(o.clients.length) out.append(h('div',{style:'margin-top:.8rem'},table(o.clients.map(function(c){return {client:c.name,type:c.type,registered:c.registration,redirects:c.redirectUris.join(' ')};}),[['client','Client'],['type','Type'],['registered','Registration'],['redirects','Redirect URIs']])));
+    }
+
+    // domains
+    if(r.domains&&r.domains.length){
+      out.append(h('div',{class:'sec'},h('h3',{text:'Your domains'}),h('span',{class:'hint',text:'What a visitor\'s browser can see'})));
+      out.append(h('div',{class:'domains'},r.domains.map(function(d){
+        var items=[];
+        if(d.error) items.push(h('li',null,h('span',{text:'Fetch'}),h('span',{class:'no',text:d.error})));
+        else {
+          items.push(h('li',null,h('span',{text:'HTTP status'}),h('b',{text:String(d.status)})));
+          items.push(h('li',null,h('span',{text:'Scripts scanned'}),h('b',{text:String(d.scriptsScanned)})));
+          items.push(h('li',null,h('span',{text:'Supabase projects'}),h('span',{text:(d.supabaseRefs||[]).join(', ')||'none found'})));
+          (d.keys||[]).forEach(function(k){var bad=k.kind==='secret'||k.role==='service_role';items.push(h('li',null,h('span',{text:(bad?'⚠ ':'')+(k.role||k.kind)+' key'}),h('code',{class:bad?'no':'',text:k.masked})));});
+          Object.keys(d.headers||{}).forEach(function(k){items.push(h('li',null,h('span',{text:k}),h('span',{class:d.headers[k]?'yes':'no',text:d.headers[k]?'present':'missing'})));});
+        }
+        var exp=d.exposure&&d.exposure.tables&&d.exposure.tables.filter(function(t){return t.anonReadableRows>0;});
+        var bad=(d.findings||[]).filter(function(f){return f.severity==='critical'||f.severity==='high';});
+        return h('div',{class:'card dom'},h('h4',{text:d.finalUrl||d.url}),
+          h('div',{class:'sevrow'},bad.length?bad.map(function(f){return pill(f.severity);}):h('span',{class:'pill',style:'--c:var(--good)',text:'No serious issues'})),
+          h('ul',null,items),
+          exp&&exp.length?h('div',{style:'margin-top:.7rem'},h('div',{class:'k',style:'font-size:.72rem;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-2)',text:'Readable with the public key'}),table(exp,[['table','Table'],['anonReadableRows','Rows visible']],{anonReadableRows:1})):null);
+      })));
+    }
+
+    // tables
+    out.append(h('div',{class:'sec'},h('h3',{text:'Largest tables'})));
+    out.append(table((r.tables||[]).slice(0,12).map(function(t){return {table:t.schema+'.'+t.table,rows:n(t.liveRows),dead:n(t.deadRows),data:bytes(t.tableBytes),indexes:bytes(t.indexBytes),total:bytes(t.totalBytes),rls:t.rlsEnabled};}),
+      [['table','Table'],['rows','Rows'],['dead','Dead rows'],['data','Data'],['indexes','Indexes'],['total','Total'],['rls','RLS']],{rows:1,dead:1,data:1,indexes:1,total:1}));
+
+    // indexes flagged
+    var flagged=(r.indexes||[]).filter(function(i){return i.duplicateOf||i.unused;}).sort(function(a,b){return b.bytes-a.bytes;});
+    out.append(h('div',{class:'sec'},h('h3',{text:'Indexes to review'}),h('span',{class:'hint',text:flagged.length+' of '+(r.indexes||[]).length+' indexes flagged'})));
+    out.append(table(flagged.map(function(i){return {index:i.schema+'.'+i.index,table:i.table,size:bytes(i.bytes),scans:n(i.scans),why:i.duplicateOf?'duplicate of '+i.duplicateOf:'never used'};}),
+      [['index','Index'],['table','Table'],['size','Size'],['scans','Scans'],['why','Why']],{size:1,scans:1}));
+
+    // cron
+    if(r.cron&&r.cron.length){
+      out.append(h('div',{class:'sec'},h('h3',{text:'Cron jobs'}),h('span',{class:'hint',text:n(m.cronCallsPerDay)+' runs/day on average'})));
+      out.append(table(r.cron.slice().sort(function(a,b){return b.runsPeakDay-a.runsPeakDay;}).map(function(c){return {job:c.job,schedule:c.schedule,perDay:n(Math.round(c.runsPerDay)),peak:n(c.runsPeakDay),pgnet:c.usesPgNet,vault:c.usesVault,secret:c.inlineSecret?'⚠ inline':'—',active:c.active};}),
+        [['job','Job'],['schedule','Schedule'],['perDay','Runs/day avg'],['peak','Busiest day'],['pgnet','pg_net'],['vault','Vault'],['secret','Secrets'],['active','Active']],{perDay:1,peak:1}));
+    }
+
+    // functions
+    if(r.functions&&r.functions.length){
+      out.append(h('div',{class:'sec'},h('h3',{text:'Edge functions'})));
+      out.append(table(r.functions.slice().sort(function(a,b){return a.updatedDaysAgo-b.updatedDaysAgo;}).map(function(f){return {fn:f.slug,jwt:f.verifyJwt,ver:f.version,age:f.updatedDaysAgo+' days ago',by:(f.calledBy||[]).join(', ')||'—'};}),
+        [['fn','Function'],['jwt','Verify JWT'],['ver','Version'],['age','Last deploy'],['by','Referenced by']],{ver:1,age:1}));
+    }
+
+    if(r.errors&&r.errors.length){
+      out.append(h('div',{class:'sec'},h('h3',{text:'Checks that could not run'})));
+      out.append(h('div',{class:'card'},h('ul',{style:'margin:0;padding-left:1.1rem;font-size:.85rem;color:var(--fg-2)'},r.errors.map(function(e){return h('li',{text:e});}))));
+    }
+    out.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+
+  function download(){
+    if(!current) return;
+    var a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'})),download:'supabase-doctor-'+((current.project&&current.project.ref)||'report')+'.json'});
+    document.body.append(a); a.click(); a.remove();
+  }
+  function validReport(r){return r&&r.schema===1&&r.scores&&Array.isArray(r.findings);}
+
+  // ---------- sample + file ----------
+  $('sampleBtn').addEventListener('click',function(){
+    fetch('sample-report.json').then(function(x){return x.json();}).then(function(r){render(r,'Sample report for a fictional shop. No real project data.');})
+      .catch(function(){setStatus('Could not load the sample.',true);});
+  });
+  var drop=$('drop'), fileIn=$('fileIn');
+  function readFile(f){
+    if(!f) return;
+    if(f.size>20*MB) return setStatus('That file is too large to be a report.',true);
+    f.text().then(function(t){var r=JSON.parse(t); if(!validReport(r)) throw new Error('not a Supabase Doctor report'); render(r,'Loaded from '+f.name+' (stays in your browser)');})
+      .catch(function(e){setStatus('Could not read that file: '+e.message,true);});
+  }
+  drop.addEventListener('click',function(){fileIn.click();});
+  drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fileIn.click();}});
+  fileIn.addEventListener('change',function(){readFile(fileIn.files[0]);});
+  ['dragenter','dragover'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over');});});
+  drop.addEventListener('drop',function(e){readFile(e.dataTransfer.files[0]);});
+
+  // ---------- domains ----------
+  var domains=[];
+  function cleanDomain(v){v=String(v||'').trim(); if(!v) return null; try{var u=new URL(/^https?:\/\//i.test(v)?v:'https://'+v); if(!/\./.test(u.hostname)) return null; return u.hostname+(u.pathname!=='/'?u.pathname:'');}catch(e){return null;}}
+  function drawChips(){var c=$('domChips');c.textContent='';domains.forEach(function(d,i){c.append(h('span',{class:'chip'},h('span',{text:d}),h('button',{type:'button','aria-label':'Remove '+d,text:'×',onclick:function(){domains.splice(i,1);drawChips();}})));});}
+  function addDomain(){var d=cleanDomain($('domIn').value); if(!d) return setStatus('Enter a domain like app.example.com',true); if(domains.indexOf(d)<0&&domains.length<5) domains.push(d); $('domIn').value=''; setStatus(''); drawChips();}
+  $('domAdd').addEventListener('click',addDomain);
+  $('domIn').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addDomain();}});
+
+  // ---------- OAuth connect ----------
+  function setStatus(t,err){var s=$('status');s.textContent=t||'';s.className='status'+(err?' err':'');}
+  var SKEY='sbdoctor-session', session=null;
+  try{session=sessionStorage.getItem(SKEY);}catch(e){}
+  var hm=location.hash.match(/session=([A-Za-z0-9_\-.]+)/);
+  if(hm){session=hm[1]; try{sessionStorage.setItem(SKEY,session);}catch(e){} history.replaceState(null,'',location.pathname+location.search);}
+  var he=location.hash.match(/error=([^&]+)/);
+  if(he){setStatus('Supabase sign-in failed: '+decodeURIComponent(he[1]),true); history.replaceState(null,'',location.pathname);}
+
+  function api(path,opts){
+    opts=opts||{}; opts.headers=Object.assign({'authorization':'Session '+session,'content-type':'application/json'},opts.headers||{});
+    return fetch(DOCTOR_API+path,opts).then(function(res){
+      var ns=res.headers.get('x-doctor-session'); if(ns){session=ns; try{sessionStorage.setItem(SKEY,ns);}catch(e){}}
+      if(res.status===401){logout(); throw new Error('Your Supabase session expired. Connect again.');}
+      return res.json().then(function(j){if(!res.ok) throw new Error(j.error||('HTTP '+res.status)); return j;});
+    });
+  }
+  function logout(){session=null; try{sessionStorage.removeItem(SKEY);}catch(e){} $('projField').hidden=true; $('logoutBtn').hidden=true; $('connectBtn').hidden=false; $('scanBtn').disabled=true;}
+  $('logoutBtn').addEventListener('click',function(){logout();setStatus('Disconnected. To revoke access completely, remove the app under Organization → OAuth Apps in Supabase.');});
+
+  if(!DOCTOR_API){
+    $('connectBtn').disabled=true; $('connectBtn').textContent='Connect Supabase (coming soon)';
+    $('connectNote').textContent='One-click connect is being reviewed. Meanwhile, run the same checks locally with the CLI command on the right and drop the report here.';
+  } else {
+    $('connectBtn').addEventListener('click',function(){location.href=DOCTOR_API+'/login?return='+encodeURIComponent(location.origin+location.pathname);});
+    if(session){
+      $('connectBtn').hidden=true; $('logoutBtn').hidden=false; setStatus('Loading your projects…');
+      api('/api/projects').then(function(j){
+        var sel=$('projSel'); sel.textContent='';
+        (j.projects||[]).forEach(function(p){sel.append(h('option',{value:p.ref,text:p.name+' · '+p.ref+(p.region?' · '+p.region:'')}));});
+        $('projField').hidden=false; $('scanBtn').disabled=!(j.projects||[]).length;
+        setStatus((j.projects||[]).length?'':'No projects were shared with Supabase Doctor.');
+      }).catch(function(e){setStatus(e.message,true);});
+    }
+    $('scanBtn').addEventListener('click',function(){
+      var ref=$('projSel').value, b=$('scanBtn'); if(!ref) return;
+      b.disabled=true; b.textContent=''; b.append(h('span',{class:'spin'}),' Examining…'); setStatus('Running checks, usually 15–40 seconds.');
+      api('/api/scan',{method:'POST',body:JSON.stringify({ref:ref,domains:domains})})
+        .then(function(r){if(!validReport(r)) throw new Error('unexpected response'); setStatus(''); render(r);})
+        .catch(function(e){setStatus(e.message,true);})
+        .finally(function(){b.disabled=false; b.textContent='Run check-up';});
+    });
+  }
+  if(/[?&]sample\b/.test(location.search)) $('sampleBtn').click();
+})();
+</script>
+</body>
+</html>

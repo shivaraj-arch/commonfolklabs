@@ -1,0 +1,1135 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-12T18:55:52.835Z",
+  "tool": {
+    "name": "supabase-doctor",
+    "version": "0.1.0",
+    "mode": "sample"
+  },
+  "project": {
+    "ref": "qxmplsamplerefabcdeq",
+    "name": "Acme Store (sample)",
+    "region": "ap-south-1",
+    "status": "ACTIVE_HEALTHY"
+  },
+  "scores": {
+    "overall": 47,
+    "grade": "D",
+    "security": 9,
+    "performance": 94,
+    "cost": 82,
+    "reliability": 42
+  },
+  "metrics": {
+    "dbBytes": 376411897.43589747,
+    "capBytes": 524288000,
+    "capPct": 71.8,
+    "tableBytes": 260046848,
+    "indexBytes": 217055232,
+    "userSchemaBytes": 379584512,
+    "schemas": [
+      {
+        "schema": "public",
+        "bytes": 379584512
+      },
+      {
+        "schema": "net",
+        "bytes": 224395264
+      },
+      {
+        "schema": "auth",
+        "bytes": 22020096
+      },
+      {
+        "schema": "storage",
+        "bytes": 4194304
+      },
+      {
+        "schema": "cron",
+        "bytes": 2097152
+      }
+    ],
+    "statsAgeDays": 120,
+    "reclaimableBytes": 268435456,
+    "findingCounts": {
+      "critical": 3,
+      "high": 6,
+      "medium": 11,
+      "low": 6,
+      "info": 2
+    },
+    "netRows": 1180000,
+    "netBytes": 224395264,
+    "cronJobs": 3,
+    "cronCallsPerDay": 1536,
+    "historyRows": 61000,
+    "historyBytes": 18874368,
+    "runs24h": 1537,
+    "failed24h": 1,
+    "edgeFunctions": 6,
+    "publicFunctions": 3,
+    "lints": 7
+  },
+  "findings": [
+    {
+      "id": "pg-net-bloat",
+      "category": "reliability",
+      "severity": "critical",
+      "title": "pg_net is storing 214.0 MB of HTTP responses",
+      "summary": "Every net.http_* call keeps its response body in net._http_response. High-frequency cron jobs grow this fast. DELETE won't shrink it on disk. TRUNCATE does.",
+      "evidence": [
+        {
+          "rows": 1180000,
+          "size": "214.0 MB"
+        }
+      ],
+      "fix": "truncate net._http_response;",
+      "fixKind": "sql",
+      "reclaimBytes": 224395264
+    },
+    {
+      "id": "cron-inline-secrets",
+      "category": "security",
+      "severity": "critical",
+      "title": "1 cron job(s) embed a key or JWT in plain text",
+      "summary": "cron.job.command is readable by anyone with database access and shows up in logs and dumps. Store the secret in Vault and read it with vault.decrypted_secrets at run time.",
+      "evidence": [
+        {
+          "job": "send-digest",
+          "command": "select net.http_post(url:='https://qxmplsamplerefabcdeq.supabase.co/functions/v1/send-digest', headers:='{\"Authorization\":\"Bearer <redacted-jwt>\"}')"
+        }
+      ],
+      "fix": "Move the token into Vault (select vault.create_secret('<token>','name')), then reference it in the job via (select decrypted_secret from vault.decrypted_secrets where name='name').",
+      "fixKind": "steps"
+    },
+    {
+      "id": "anon-pii",
+      "category": "security",
+      "severity": "critical",
+      "title": "Personal data is readable by anyone: profiles",
+      "summary": "Using only the public key your website ships, these tables return rows, and they contain personal-data columns. A SELECT policy of `using (true)` exposes every row and every column to the internet. Restrict the policy, and hide sensitive columns with column privileges or a view.",
+      "evidence": [
+        {
+          "table": "public.profiles",
+          "rowsVisible": 6210,
+          "sensitiveColumns": "email, phone"
+        }
+      ],
+      "fixKind": "steps",
+      "fix": "-- review the SELECT policies on public.profiles (select * from pg_policies where tablename='profiles')\n-- e.g. replace \"using (true)\" with \"to authenticated using (auth.uid() = id)\", and/or:\nrevoke select on public.\"profiles\" from anon;\nrevoke select (\"email\", \"phone\") on public.\"profiles\" from authenticated;"
+    },
+    {
+      "id": "hidden-bloat",
+      "category": "reliability",
+      "severity": "high",
+      "title": "241.0 MB is in system schemas you can't see in the Table Editor",
+      "summary": "Most of the database is outside your own tables (e.g. pg_net HTTP responses or cron history). The dashboard's table view won't show it, so it's easy to miss until the project goes read-only.",
+      "evidence": [
+        {
+          "schema": "net",
+          "size": "214.0 MB"
+        },
+        {
+          "schema": "auth",
+          "size": "21.0 MB"
+        },
+        {
+          "schema": "storage",
+          "size": "4.0 MB"
+        },
+        {
+          "schema": "cron",
+          "size": "2.0 MB"
+        }
+      ]
+    },
+    {
+      "id": "secdef-anon",
+      "category": "security",
+      "severity": "high",
+      "title": "1 SECURITY DEFINER function(s) can be called by anonymous users",
+      "summary": "These run with the owner's privileges and are exposed at /rest/v1/rpc/<name>. The anon key is public (it ships in your app), so anyone can call them. pg_cron jobs run as postgres and are unaffected by revoking anon/authenticated.",
+      "evidence": [
+        {
+          "function": "public.apply_coupon(code text, order_id bigint)",
+          "anon": true,
+          "authenticated": true
+        }
+      ],
+      "fix": "revoke execute on function \"public\".\"apply_coupon\"(code text, order_id bigint) from anon, authenticated, public;",
+      "fixKind": "sql"
+    },
+    {
+      "id": "domain-shop.example.com-anon-sensitive-qxmplsamplerefabcdeq",
+      "category": "security",
+      "severity": "high",
+      "title": "Anonymous visitors can read rows from 1 sensitive-looking table(s)",
+      "summary": "Using only the public key from your site, these tables return rows. If that isn't intended, tighten the SELECT policy (e.g. to auth.uid() = user_id).",
+      "evidence": [
+        {
+          "table": "profiles",
+          "rowsVisible": 6210
+        }
+      ]
+    },
+    {
+      "id": "domain-old.example.com-dangling",
+      "category": "security",
+      "severity": "high",
+      "title": "old.example.com points at GitHub Pages but no site claims it",
+      "summary": "The DNS record still routes to GitHub Pages, but no project there serves this hostname. Someone else may be able to claim it and serve their own content (phishing, cookie theft) under your domain. Either remove the DNS record or attach the domain to your site, and verify the domain with the provider so nobody else can claim it.",
+      "evidence": [
+        {
+          "host": "old.example.com",
+          "provider": "GitHub Pages",
+          "status": 404
+        }
+      ],
+      "fixKind": "steps",
+      "fix": "Remove the DNS record for old.example.com, or set it as the custom domain of the intended GitHub Pages site.\nVerify the apex domain in the provider's account settings to block takeovers."
+    },
+    {
+      "id": "oauth-hs256",
+      "category": "security",
+      "severity": "high",
+      "title": "OAuth server is on but tokens are still signed with the shared HS256 secret",
+      "summary": "OAuth clients can't verify your tokens via JWKS, and any client that asks for the openid scope gets an error instead of an ID token. Switch to asymmetric signing keys.",
+      "docs": "https://supabase.com/docs/guides/auth/signing-keys"
+    },
+    {
+      "id": "oauth-http-redirect",
+      "category": "security",
+      "severity": "high",
+      "title": "1 OAuth client(s) redirect authorization codes over plain HTTP",
+      "summary": "Authorization codes sent to an http:// redirect URI can be intercepted on the network. Use HTTPS redirect URIs.",
+      "evidence": [
+        {
+          "client": "Acme Analytics Partner",
+          "redirectUris": "http://partner.example.net/callback"
+        }
+      ],
+      "docs": "https://supabase.com/docs/guides/auth/oauth-server"
+    },
+    {
+      "id": "capacity",
+      "category": "reliability",
+      "severity": "medium",
+      "title": "Database is at 72% of its 500.0 MB cap",
+      "summary": "Using 359.0 MB of 500.0 MB. Comfortable for now.",
+      "evidence": [
+        {
+          "database": "359.0 MB",
+          "cap": "500.0 MB",
+          "tables": "248.0 MB",
+          "indexes": "207.0 MB"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-indexes",
+      "category": "cost",
+      "severity": "medium",
+      "title": "3 duplicate index(es): 16.5 MB can be dropped safely",
+      "summary": "Each of these is identical to another index on the same table, which is kept. Duplicates cost disk and slow every INSERT/UPDATE with no query benefit.",
+      "evidence": [
+        {
+          "drop": "public.orders_user_id_idx",
+          "size": "7.0 MB",
+          "identicalTo": "idx_orders_user",
+          "scansOnDropped": 300
+        },
+        {
+          "drop": "public.idx_audit_actor_dup",
+          "size": "9.0 MB",
+          "identicalTo": "idx_audit_actor",
+          "scansOnDropped": 0
+        },
+        {
+          "drop": "public.idx_profiles_email",
+          "size": "512 kB",
+          "identicalTo": "profiles_email_key",
+          "scansOnDropped": 0
+        }
+      ],
+      "fix": "drop index concurrently if exists \"public\".\"orders_user_id_idx\";\ndrop index concurrently if exists \"public\".\"idx_audit_actor_dup\";\ndrop index concurrently if exists \"public\".\"idx_profiles_email\";",
+      "fixKind": "sql",
+      "reclaimBytes": 17301504
+    },
+    {
+      "id": "unused-indexes",
+      "category": "cost",
+      "severity": "medium",
+      "title": "3 index(es) never used: 25.5 MB",
+      "summary": "Zero scans in the 120 days since statistics were last reset. Review before dropping: an index used only by a rare report or by a replica won't show scans here.",
+      "evidence": [
+        {
+          "index": "public.idx_audit_actor",
+          "table": "audit_log",
+          "size": "12.0 MB",
+          "definition": "CREATE INDEX idx_audit_actor ON public.audit_log USING btree (actor_id)"
+        },
+        {
+          "index": "public.idx_items_sku_notes",
+          "table": "order_items",
+          "size": "8.0 MB",
+          "definition": "CREATE INDEX idx_items_sku_notes ON public.order_items USING btree (sku, notes)"
+        },
+        {
+          "index": "public.idx_orders_coupon",
+          "table": "orders",
+          "size": "5.5 MB",
+          "definition": "CREATE INDEX idx_orders_coupon ON public.orders USING btree (coupon_code)"
+        }
+      ],
+      "fix": "drop index concurrently if exists \"public\".\"idx_audit_actor\";\ndrop index concurrently if exists \"public\".\"idx_items_sku_notes\";\ndrop index concurrently if exists \"public\".\"idx_orders_coupon\";",
+      "fixKind": "sql",
+      "reclaimBytes": 26738688
+    },
+    {
+      "id": "cron-high-frequency",
+      "category": "reliability",
+      "severity": "medium",
+      "title": "1 pg_net cron job(s) run 300+ times a day",
+      "summary": "Each run stores an HTTP response row in net._http_response. At this rate the table re-bloats within days unless it's truncated regularly.",
+      "evidence": [
+        {
+          "job": "sync-inventory",
+          "schedule": "* * * * *",
+          "runsOnActiveDays": 1440
+        }
+      ]
+    },
+    {
+      "id": "cron-failures",
+      "category": "reliability",
+      "severity": "medium",
+      "title": "1 cron run(s) failed in the last 24 hours",
+      "summary": "Scheduled jobs are erroring. Check cron.job_run_details.return_message for the cause.",
+      "evidence": [
+        {
+          "job": "send-digest",
+          "failed7d": 3,
+          "runs7d": 3,
+          "lastRun": "2026-12-12T14:07:52.793Z"
+        }
+      ]
+    },
+    {
+      "id": "secdef-authenticated",
+      "category": "security",
+      "severity": "medium",
+      "title": "1 SECURITY DEFINER function(s) callable by any signed-in user",
+      "summary": "Any authenticated user can invoke these with the owner's privileges. Confirm each one checks auth.uid() internally.",
+      "evidence": [
+        {
+          "function": "public.admin_refund(order_id bigint)"
+        }
+      ],
+      "fix": "revoke execute on function \"public\".\"admin_refund\"(order_id bigint) from authenticated, public;",
+      "fixKind": "sql"
+    },
+    {
+      "id": "functions-no-jwt",
+      "category": "security",
+      "severity": "medium",
+      "title": "3 edge function(s) accept requests without a JWT",
+      "summary": "verify_jwt is off, so anyone who knows the URL can invoke them. That's fine for webhooks and public endpoints only if the function checks its own secret. Otherwise it's a cost and abuse vector.",
+      "evidence": [
+        {
+          "function": "sync-inventory",
+          "calledBy": "cron"
+        },
+        {
+          "function": "stripe-webhook",
+          "calledBy": "site"
+        },
+        {
+          "function": "legacy-export",
+          "calledBy": "-"
+        }
+      ]
+    },
+    {
+      "id": "lint-function_search_path_mutable",
+      "category": "security",
+      "severity": "medium",
+      "title": "Function Search Path Mutable (2)",
+      "summary": "Detects functions where the search_path parameter is not set.",
+      "evidence": [
+        {
+          "detail": "Function `public.apply_coupon` has a role mutable search_path"
+        },
+        {
+          "detail": "Function `public.touch_updated_at` has a role mutable search_path"
+        }
+      ],
+      "docs": "https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable"
+    },
+    {
+      "id": "lint-auth_leaked_password_protection",
+      "category": "security",
+      "severity": "medium",
+      "title": "Leaked Password Protection Disabled",
+      "summary": "Leaked password protection is currently disabled.",
+      "evidence": [
+        {
+          "detail": "Supabase Auth can check passwords against HaveIBeenPwned.org."
+        }
+      ],
+      "docs": "https://supabase.com/docs/guides/auth/password-security"
+    },
+    {
+      "id": "oauth-dcr-open",
+      "category": "security",
+      "severity": "medium",
+      "title": "Anyone can register an OAuth client on this project",
+      "summary": "Dynamic client registration is enabled. That's expected for public MCP servers, but every self-registered client can ask your users for consent under a name it chooses. Review auth.oauth_clients regularly and validate redirect URI domains.",
+      "docs": "https://supabase.com/docs/guides/auth/oauth-server"
+    },
+    {
+      "id": "oauth-no-client-rls",
+      "category": "security",
+      "severity": "medium",
+      "title": "Every approved OAuth app gets the user's full database access",
+      "summary": "The OAuth server has clients, but no RLS policy checks the client_id claim. A third-party app or AI agent a user connects can read and write everything that user can.",
+      "docs": "https://supabase.com/docs/guides/auth/oauth-server/token-security"
+    },
+    {
+      "id": "dead-tuples",
+      "category": "performance",
+      "severity": "low",
+      "title": "1 table(s) carry a large share of dead rows",
+      "summary": "Dead rows waste space and slow scans until VACUUM reclaims them. Note that plain DELETE never returns disk to the OS. Use TRUNCATE for log-style tables.",
+      "evidence": [
+        {
+          "table": "public.carts",
+          "live": 31000,
+          "dead": 48000
+        }
+      ],
+      "fix": "vacuum (analyze) \"public\".\"carts\";",
+      "fixKind": "sql"
+    },
+    {
+      "id": "secdef-trigger-grants",
+      "category": "security",
+      "severity": "low",
+      "title": "1 SECURITY DEFINER trigger function(s) keep public EXECUTE",
+      "summary": "Trigger functions can't be called directly through the API, so this is hygiene rather than a hole. Revoking keeps the advisor clean.",
+      "evidence": [
+        {
+          "function": "public.handle_new_user()"
+        }
+      ],
+      "fix": "revoke execute on function \"public\".\"handle_new_user\"() from anon, authenticated, public;",
+      "fixKind": "sql"
+    },
+    {
+      "id": "rls-off",
+      "category": "security",
+      "severity": "low",
+      "title": "1 public table(s) have RLS disabled",
+      "summary": "Not currently granted to anon, but one GRANT away from being exposed. Enable RLS as a safety net.",
+      "evidence": [
+        {
+          "table": "public.audit_log"
+        }
+      ]
+    },
+    {
+      "id": "domain-shop.example.com-headers",
+      "category": "security",
+      "severity": "low",
+      "title": "shop.example.com is missing 4 common security headers",
+      "summary": "Not a Supabase issue directly, but CSP and frame protection limit the damage of an XSS bug that could steal a signed-in user's session token.",
+      "evidence": [
+        {
+          "missing": "content-security-policy, x-frame-options, x-content-type-options, referrer-policy"
+        }
+      ]
+    },
+    {
+      "id": "functions-stale",
+      "category": "cost",
+      "severity": "low",
+      "title": "2 edge function(s) may be unused",
+      "summary": "Not deployed in 6+ months, and not referenced by cron, database functions or the scanned sites. Mobile apps, external webhooks and backend scripts are invisible to this check, so confirm before deleting.",
+      "evidence": [
+        {
+          "function": "legacy-export",
+          "lastDeployDaysAgo": 410
+        },
+        {
+          "function": "hello-world",
+          "lastDeployDaysAgo": 520
+        }
+      ],
+      "fix": "supabase functions delete legacy-export\nsupabase functions delete hello-world",
+      "fixKind": "steps"
+    },
+    {
+      "id": "lint-auth_rls_initplan",
+      "category": "performance",
+      "severity": "low",
+      "title": "Auth RLS Initialization Plan (4)",
+      "summary": "Detects if calls to `auth.<function>()` in RLS policies are being unnecessarily re-evaluated for each row",
+      "evidence": [
+        {
+          "detail": "Table `public.orders` has a row level security policy that re-evaluates auth.uid() for each row."
+        },
+        {
+          "detail": "Table `public.order_items` has a row level security policy that re-evaluates auth.uid() for each row."
+        },
+        {
+          "detail": "Table `public.carts` has a row level security policy that re-evaluates auth.uid() for each row."
+        },
+        {
+          "detail": "Table `public.profiles` has a row level security policy that re-evaluates auth.uid() for each row."
+        }
+      ],
+      "docs": "https://supabase.com/docs/guides/database/database-linter?lint=0003_auth_rls_initplan"
+    },
+    {
+      "id": "domain-shop.example.com-anon-readable-qxmplsamplerefabcdeq",
+      "category": "security",
+      "severity": "info",
+      "title": "2 table(s) are publicly readable with the anon key",
+      "summary": "Expected for public content (articles, prices, listings). Listed so you can confirm every one is intentional.",
+      "evidence": [
+        {
+          "table": "products",
+          "rowsVisible": 18400
+        },
+        {
+          "table": "profiles",
+          "rowsVisible": 6210
+        }
+      ]
+    },
+    {
+      "id": "domain-shop.example.com-anon-rpcs-qxmplsamplerefabcdeq",
+      "category": "security",
+      "severity": "info",
+      "title": "1 RPC function(s) are listed in the public API schema",
+      "summary": "Each is reachable at /rest/v1/rpc/<name> with the public key, unless EXECUTE is revoked. Cross-check with the SECURITY DEFINER finding.",
+      "evidence": [
+        {
+          "rpc": "apply_coupon"
+        }
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "schema": "public",
+      "table": "orders",
+      "liveRows": 412000,
+      "deadRows": 21000,
+      "tableBytes": 100663296,
+      "indexBytes": 63963136,
+      "totalBytes": 164626432,
+      "seqScan": 1200,
+      "idxScan": 90000,
+      "rlsEnabled": true,
+      "lastAutovacuum": null
+    },
+    {
+      "schema": "public",
+      "table": "order_items",
+      "liveRows": 1240000,
+      "deadRows": 3000,
+      "tableBytes": 77594624,
+      "indexBytes": 54525952,
+      "totalBytes": 132120576,
+      "seqScan": 1200,
+      "idxScan": 90000,
+      "rlsEnabled": true,
+      "lastAutovacuum": null
+    },
+    {
+      "schema": "public",
+      "table": "products",
+      "liveRows": 18400,
+      "deadRows": 120,
+      "tableBytes": 9437184,
+      "indexBytes": 6291456,
+      "totalBytes": 15728640,
+      "seqScan": 1200,
+      "idxScan": 90000,
+      "rlsEnabled": true,
+      "lastAutovacuum": null
+    },
+    {
+      "schema": "public",
+      "table": "profiles",
+      "liveRows": 6210,
+      "deadRows": 40,
+      "tableBytes": 2202009.6,
+      "indexBytes": 1468006.4,
+      "totalBytes": 3670016,
+      "seqScan": 1200,
+      "idxScan": 90000,
+      "rlsEnabled": true,
+      "lastAutovacuum": null
+    },
+    {
+      "schema": "public",
+      "table": "carts",
+      "liveRows": 31000,
+      "deadRows": 48000,
+      "tableBytes": 6815744,
+      "indexBytes": 3355443.2,
+      "totalBytes": 10171187.2,
+      "seqScan": 1200,
+      "idxScan": 90000,
+      "rlsEnabled": true,
+      "lastAutovacuum": null
+    },
+    {
+      "schema": "public",
+      "table": "audit_log",
+      "liveRows": 980000,
+      "deadRows": 0,
+      "tableBytes": 60817408,
+      "indexBytes": 22020096,
+      "totalBytes": 82837504,
+      "seqScan": 1200,
+      "idxScan": 90000,
+      "rlsEnabled": false,
+      "lastAutovacuum": null
+    },
+    {
+      "schema": "public",
+      "table": "newsletter",
+      "liveRows": 3900,
+      "deadRows": 12,
+      "tableBytes": 629145.6,
+      "indexBytes": 419430.4,
+      "totalBytes": 1048576,
+      "seqScan": 1200,
+      "idxScan": 90000,
+      "rlsEnabled": true,
+      "lastAutovacuum": null
+    }
+  ],
+  "indexes": [
+    {
+      "schema": "public",
+      "table": "orders",
+      "index": "orders_pkey",
+      "scans": 880000,
+      "bytes": 9437184,
+      "isUnique": true,
+      "isPrimary": true,
+      "backsConstraint": true,
+      "def": "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)",
+      "sig": "public.orders USING btree (id)",
+      "duplicateOf": null,
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "index": "idx_orders_user",
+      "scans": 120000,
+      "bytes": 7340032,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX idx_orders_user ON public.orders USING btree (user_id)",
+      "sig": "public.orders USING btree (user_id)",
+      "duplicateOf": null,
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "index": "orders_user_id_idx",
+      "scans": 300,
+      "bytes": 7340032,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX orders_user_id_idx ON public.orders USING btree (user_id)",
+      "sig": "public.orders USING btree (user_id)",
+      "duplicateOf": "idx_orders_user",
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "index": "idx_orders_created",
+      "scans": 54000,
+      "bytes": 6291456,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX idx_orders_created ON public.orders USING btree (created_at)",
+      "sig": "public.orders USING btree (created_at)",
+      "duplicateOf": null,
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "index": "idx_orders_coupon",
+      "scans": 0,
+      "bytes": 5767168,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX idx_orders_coupon ON public.orders USING btree (coupon_code)",
+      "sig": "public.orders USING btree (coupon_code)",
+      "duplicateOf": null,
+      "unused": true
+    },
+    {
+      "schema": "public",
+      "table": "order_items",
+      "index": "order_items_pkey",
+      "scans": 400000,
+      "bytes": 27262976,
+      "isUnique": true,
+      "isPrimary": true,
+      "backsConstraint": true,
+      "def": "CREATE UNIQUE INDEX order_items_pkey ON public.order_items USING btree (id)",
+      "sig": "public.order_items USING btree (id)",
+      "duplicateOf": null,
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "order_items",
+      "index": "idx_items_order",
+      "scans": 610000,
+      "bytes": 18874368,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX idx_items_order ON public.order_items USING btree (order_id)",
+      "sig": "public.order_items USING btree (order_id)",
+      "duplicateOf": null,
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "order_items",
+      "index": "idx_items_sku_notes",
+      "scans": 0,
+      "bytes": 8388608,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX idx_items_sku_notes ON public.order_items USING btree (sku, notes)",
+      "sig": "public.order_items USING btree (sku, notes)",
+      "duplicateOf": null,
+      "unused": true
+    },
+    {
+      "schema": "public",
+      "table": "audit_log",
+      "index": "idx_audit_actor",
+      "scans": 0,
+      "bytes": 12582912,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX idx_audit_actor ON public.audit_log USING btree (actor_id)",
+      "sig": "public.audit_log USING btree (actor_id)",
+      "duplicateOf": null,
+      "unused": true
+    },
+    {
+      "schema": "public",
+      "table": "audit_log",
+      "index": "idx_audit_actor_dup",
+      "scans": 0,
+      "bytes": 9437184,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX idx_audit_actor_dup ON public.audit_log USING btree (actor_id)",
+      "sig": "public.audit_log USING btree (actor_id)",
+      "duplicateOf": "idx_audit_actor",
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "profiles",
+      "index": "profiles_pkey",
+      "scans": 9000,
+      "bytes": 419430.4,
+      "isUnique": true,
+      "isPrimary": true,
+      "backsConstraint": true,
+      "def": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)",
+      "sig": "public.profiles USING btree (id)",
+      "duplicateOf": null,
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "profiles",
+      "index": "profiles_email_key",
+      "scans": 300,
+      "bytes": 524288,
+      "isUnique": true,
+      "isPrimary": false,
+      "backsConstraint": true,
+      "def": "CREATE UNIQUE INDEX profiles_email_key ON public.profiles USING btree (email)",
+      "sig": "public.profiles USING btree (email)",
+      "duplicateOf": null,
+      "unused": false
+    },
+    {
+      "schema": "public",
+      "table": "profiles",
+      "index": "idx_profiles_email",
+      "scans": 0,
+      "bytes": 524288,
+      "isUnique": false,
+      "isPrimary": false,
+      "backsConstraint": false,
+      "def": "CREATE INDEX idx_profiles_email ON public.profiles USING btree (email)",
+      "sig": "public.profiles USING btree (email)",
+      "duplicateOf": "profiles_email_key",
+      "unused": false
+    }
+  ],
+  "cron": [
+    {
+      "job": "sync-inventory",
+      "schedule": "* * * * *",
+      "active": true,
+      "runsPerDay": 1440,
+      "runsPeakDay": 1440,
+      "usesPgNet": true,
+      "usesVault": false,
+      "inlineSecret": false,
+      "command": "select net.http_post(url:='https://qxmplsamplerefabcdeq.supabase.co/functions/v1/sync-inventory')"
+    },
+    {
+      "job": "send-digest",
+      "schedule": "0 8 * * 1",
+      "active": true,
+      "runsPerDay": 0.1,
+      "runsPeakDay": 1,
+      "usesPgNet": true,
+      "usesVault": false,
+      "inlineSecret": true,
+      "command": "select net.http_post(url:='https://qxmplsamplerefabcdeq.supabase.co/functions/v1/send-digest', headers:='{\"Authorization\":\"Bearer <redacted-jwt>\"}')"
+    },
+    {
+      "job": "expire-carts",
+      "schedule": "*/15 * * * *",
+      "active": true,
+      "runsPerDay": 96,
+      "runsPeakDay": 96,
+      "usesPgNet": false,
+      "usesVault": false,
+      "inlineSecret": false,
+      "command": "delete from public.carts where updated_at < now() - interval '7 days'"
+    }
+  ],
+  "functions": [
+    {
+      "slug": "sync-inventory",
+      "verifyJwt": false,
+      "version": 41,
+      "updatedDaysAgo": 3,
+      "calledByCron": true,
+      "calledBy": [
+        "cron"
+      ]
+    },
+    {
+      "slug": "send-digest",
+      "verifyJwt": true,
+      "version": 7,
+      "updatedDaysAgo": 40,
+      "calledByCron": true,
+      "calledBy": [
+        "cron"
+      ]
+    },
+    {
+      "slug": "stripe-webhook",
+      "verifyJwt": false,
+      "version": 19,
+      "updatedDaysAgo": 12,
+      "calledByCron": false,
+      "calledBy": [
+        "site"
+      ]
+    },
+    {
+      "slug": "checkout",
+      "verifyJwt": true,
+      "version": 63,
+      "updatedDaysAgo": 5,
+      "calledByCron": false,
+      "calledBy": [
+        "site"
+      ]
+    },
+    {
+      "slug": "legacy-export",
+      "verifyJwt": false,
+      "version": 2,
+      "updatedDaysAgo": 410,
+      "calledByCron": false,
+      "calledBy": []
+    },
+    {
+      "slug": "hello-world",
+      "verifyJwt": true,
+      "version": 1,
+      "updatedDaysAgo": 520,
+      "calledByCron": false,
+      "calledBy": []
+    }
+  ],
+  "domains": [
+    {
+      "url": "https://shop.example.com",
+      "scriptsScanned": 1,
+      "supabaseRefs": [
+        "qxmplsamplerefabcdeq"
+      ],
+      "keys": [
+        {
+          "kind": "jwt",
+          "role": "anon",
+          "ref": "qxmplsamplerefabcdeq",
+          "masked": "eyJhbGciOi…VhbA",
+          "foundIn": "/assets/app.js"
+        }
+      ],
+      "ownedRefs": [
+        "qxmplsamplerefabcdeq"
+      ],
+      "headers": {
+        "strict-transport-security": true,
+        "content-security-policy": false,
+        "x-frame-options": false,
+        "x-content-type-options": false,
+        "referrer-policy": false
+      },
+      "findings": [
+        {
+          "id": "domain-shop.example.com-headers",
+          "category": "security",
+          "severity": "low",
+          "title": "shop.example.com is missing 4 common security headers",
+          "summary": "Not a Supabase issue directly, but CSP and frame protection limit the damage of an XSS bug that could steal a signed-in user's session token.",
+          "evidence": [
+            {
+              "missing": "content-security-policy, x-frame-options, x-content-type-options, referrer-policy"
+            }
+          ]
+        },
+        {
+          "id": "domain-shop.example.com-anon-sensitive-qxmplsamplerefabcdeq",
+          "category": "security",
+          "severity": "high",
+          "title": "Anonymous visitors can read rows from 1 sensitive-looking table(s)",
+          "summary": "Using only the public key from your site, these tables return rows. If that isn't intended, tighten the SELECT policy (e.g. to auth.uid() = user_id).",
+          "evidence": [
+            {
+              "table": "profiles",
+              "rowsVisible": 6210
+            }
+          ]
+        },
+        {
+          "id": "domain-shop.example.com-anon-readable-qxmplsamplerefabcdeq",
+          "category": "security",
+          "severity": "info",
+          "title": "2 table(s) are publicly readable with the anon key",
+          "summary": "Expected for public content (articles, prices, listings). Listed so you can confirm every one is intentional.",
+          "evidence": [
+            {
+              "table": "products",
+              "rowsVisible": 18400
+            },
+            {
+              "table": "profiles",
+              "rowsVisible": 6210
+            }
+          ]
+        },
+        {
+          "id": "domain-shop.example.com-anon-rpcs-qxmplsamplerefabcdeq",
+          "category": "security",
+          "severity": "info",
+          "title": "1 RPC function(s) are listed in the public API schema",
+          "summary": "Each is reachable at /rest/v1/rpc/<name> with the public key, unless EXECUTE is revoked. Cross-check with the SECURITY DEFINER finding.",
+          "evidence": [
+            {
+              "rpc": "apply_coupon"
+            }
+          ]
+        }
+      ],
+      "finalUrl": "https://shop.example.com/",
+      "status": 200,
+      "functionRefs": [
+        "checkout",
+        "stripe-webhook"
+      ],
+      "exposure": {
+        "ref": "qxmplsamplerefabcdeq",
+        "tables": [
+          {
+            "table": "products",
+            "anonReadableRows": 18400,
+            "status": 200
+          },
+          {
+            "table": "profiles",
+            "anonReadableRows": 6210,
+            "status": 200
+          },
+          {
+            "table": "orders",
+            "anonReadableRows": 0,
+            "status": 200
+          }
+        ],
+        "rpcs": [
+          "apply_coupon"
+        ]
+      }
+    },
+    {
+      "url": "https://old.example.com",
+      "scriptsScanned": 0,
+      "supabaseRefs": [],
+      "keys": [],
+      "ownedRefs": [],
+      "headers": {},
+      "findings": [
+        {
+          "id": "domain-old.example.com-dangling",
+          "category": "security",
+          "severity": "high",
+          "title": "old.example.com points at GitHub Pages but no site claims it",
+          "summary": "The DNS record still routes to GitHub Pages, but no project there serves this hostname. Someone else may be able to claim it and serve their own content (phishing, cookie theft) under your domain. Either remove the DNS record or attach the domain to your site, and verify the domain with the provider so nobody else can claim it.",
+          "evidence": [
+            {
+              "host": "old.example.com",
+              "provider": "GitHub Pages",
+              "status": 404
+            }
+          ],
+          "fixKind": "steps",
+          "fix": "Remove the DNS record for old.example.com, or set it as the custom domain of the intended GitHub Pages site.\nVerify the apex domain in the provider's account settings to block takeovers."
+        }
+      ]
+    }
+  ],
+  "oauth": {
+    "enabled": true,
+    "issuer": "https://qxmplsamplerefabcdeq.supabase.co/auth/v1",
+    "discoveryUrl": "https://qxmplsamplerefabcdeq.supabase.co/.well-known/oauth-authorization-server/auth/v1",
+    "dynamicRegistration": true,
+    "signingAlgs": [],
+    "clients": [
+      {
+        "name": "Acme Analytics Partner",
+        "type": "confidential",
+        "registration": "manual",
+        "redirectUris": [
+          "http://partner.example.net/callback"
+        ],
+        "createdAt": "2026-11-12T18:55:52.835Z"
+      },
+      {
+        "name": "Claude (MCP)",
+        "type": "public",
+        "registration": "dynamic",
+        "redirectUris": [
+          "https://claude.ai/api/mcp/auth_callback"
+        ],
+        "createdAt": "2026-12-08T18:55:52.835Z"
+      }
+    ],
+    "clientAwarePolicies": 0,
+    "activeGrants": 37,
+    "oauthSessions": 52,
+    "checklist": [
+      {
+        "id": "server",
+        "label": "OAuth 2.1 server enabled",
+        "status": "pass",
+        "detail": "Discovery is live at https://qxmplsamplerefabcdeq.supabase.co/.well-known/oauth-authorization-server/auth/v1",
+        "how": "Dashboard → Authentication → OAuth Server → enable, and set the Authorization Path (e.g. /oauth/consent), which is joined to your Site URL.\n\nOr in supabase/config.toml:\n[auth.oauth_server]\nenabled = true\nauthorization_url_path = \"/oauth/consent\"\nallow_dynamic_registration = false"
+      },
+      {
+        "id": "consent",
+        "label": "Consent screen built",
+        "status": "manual",
+        "detail": "Supabase sends users to <Site URL><Authorization Path>?authorization_id=… and your page must ask for approval.",
+        "how": "On that page: make sure the user is signed in, then call\n  supabase.auth.oauth.getAuthorizationDetails(authorization_id)  // show client name + scopes\n  supabase.auth.oauth.approveAuthorization(authorization_id)     // or denyAuthorization\nand redirect to the returned redirect_url. A ready-made \"OAuth Consent\" block exists in the Supabase UI library."
+      },
+      {
+        "id": "signing",
+        "label": "Asymmetric JWT signing keys (RS256/ES256)",
+        "status": "fail",
+        "detail": "JWKS is empty, so tokens are signed with the legacy shared HS256 secret. Third parties can't verify tokens without that secret, and ID tokens (openid scope) fail outright under HS256.",
+        "how": "Dashboard → Project Settings → JWT Keys → create an ES256 (or RS256) signing key, then rotate it in. Existing anon/service keys keep working during the switch. Guide: https://supabase.com/docs/guides/auth/signing-keys"
+      },
+      {
+        "id": "dcr",
+        "label": "Dynamic client registration deliberately set",
+        "status": "warn",
+        "detail": "ON: anyone can register an OAuth client via the registration endpoint. Needed for MCP clients that self-register, but monitor what gets registered.",
+        "how": "Dashboard → Authentication → OAuth Server → Dynamic client registration, or allow_dynamic_registration in [auth.oauth_server]. Keep it off unless you're shipping an MCP server for arbitrary AI clients."
+      },
+      {
+        "id": "clients",
+        "label": "OAuth clients registered with exact HTTPS redirect URIs",
+        "status": "fail",
+        "detail": "2 client(s); 1 use plain-http redirect URIs.",
+        "how": "Dashboard → Authentication → OAuth Apps → Add a new client (Public for SPAs/mobile/CLI with PKCE, Confidential for servers). Use one client per environment and exact HTTPS redirect URIs, no wildcards."
+      },
+      {
+        "id": "rls-client",
+        "label": "RLS policies distinguish OAuth clients",
+        "status": "fail",
+        "detail": "No policy looks at auth.jwt() ->> 'client_id'. OAuth scopes only shape ID-token claims, not database access, so every third-party app a user approves gets that user's full access to your data.",
+        "how": "Limit what OAuth clients can do, e.g. keep billing tables off-limits to every third-party app:\n\ncreate policy \"no oauth clients\" on public.payments as restrictive\n  for all using ((auth.jwt() ->> 'client_id') is null);\n\n-- or allow one specific client:\n-- using (auth.uid() = user_id and (auth.jwt() ->> 'client_id') = '<client-id>')"
+      },
+      {
+        "id": "blockers",
+        "label": "No open data exposure",
+        "status": "fail",
+        "detail": "Fix first: 1 cron job(s) embed a key or JWT in plain text; 1 SECURITY DEFINER function(s) can be called by anonymous users; Personal data is readable by anyone: profiles",
+        "how": "See the matching findings above. Each includes the fix SQL."
+      },
+      {
+        "id": "passwords",
+        "label": "Leaked-password protection on",
+        "status": "warn",
+        "detail": "Off. Users approving third-party apps sign in with passwords that may already be breached.",
+        "how": "Dashboard → Authentication → Providers/Policies → enable leaked password protection (HaveIBeenPwned check)."
+      },
+      {
+        "id": "grants",
+        "label": "Users can see and revoke connected apps",
+        "status": "manual",
+        "detail": "37 active grant(s), 52 OAuth session(s) right now.",
+        "how": "Settings page: supabase.auth.oauth.getUserGrants() lists apps, supabase.auth.oauth.revokeGrant(clientId) revokes one (also deletes its refresh tokens and sessions)."
+      },
+      {
+        "id": "mcp",
+        "label": "MCP server for AI agents (optional)",
+        "status": "manual",
+        "detail": "AI clients (Claude, ChatGPT, Cursor…) discover your auth at https://qxmplsamplerefabcdeq.supabase.co/.well-known/oauth-authorization-server/auth/v1 and sign users in through your consent screen.",
+        "how": "Deploy an Edge Function MCP server wrapped with withOAuthProtectedResource() from npm:@supabase/server, which publishes protected-resource metadata and the WWW-Authenticate challenge. Then pre-register the AI client, or enable dynamic registration. Guide: https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication"
+      }
+    ],
+    "score": 14
+  },
+  "errors": []
+}
