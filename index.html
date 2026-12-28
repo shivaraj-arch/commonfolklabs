@@ -21,6 +21,7 @@
     --court:#2f9bff;             /* courts → azure */
     --market:#12b886;            /* markets → emerald */
     --doctor:#e8590c;            /* diagnostics → orange */
+    --course:#a86a00;            /* learning → amber */
     --grad:linear-gradient(100deg,#ff5a5f 0%,#b45cff 48%,#2f9bff 100%);
     --max:66rem;
   }
@@ -28,14 +29,14 @@
     :root:not([data-theme="light"]){
       --bg:#0c0a13; --bg-2:#141020; --fg:#f3effb; --fg-2:#a59ebd;
       --line:#221d33; --line-2:#2c2542;
-      --brand:#ff7a7f; --dani:#9b83ff; --court:#5cb3ff; --market:#2fd39a; --doctor:#ff8a4c;
+      --brand:#ff7a7f; --dani:#9b83ff; --court:#5cb3ff; --market:#2fd39a; --doctor:#ff8a4c; --course:#f5b03e;
       --grad:linear-gradient(100deg,#ff7a7f 0%,#c07bff 48%,#5cb3ff 100%);
     }
   }
   :root[data-theme="dark"]{
     --bg:#0c0a13; --bg-2:#141020; --fg:#f3effb; --fg-2:#a59ebd;
     --line:#221d33; --line-2:#2c2542;
-    --brand:#ff7a7f; --dani:#9b83ff; --court:#5cb3ff; --market:#2fd39a; --doctor:#ff8a4c;
+    --brand:#ff7a7f; --dani:#9b83ff; --court:#5cb3ff; --market:#2fd39a; --doctor:#ff8a4c; --course:#f5b03e;
     --grad:linear-gradient(100deg,#ff7a7f 0%,#c07bff 48%,#5cb3ff 100%);
   }
 
@@ -120,7 +121,7 @@
 
   /* ---------- projects ---------- */
   .projects{display:grid; gap:1.1rem; text-align:center}
-  @media (min-width:52rem){ .projects{grid-template-columns:repeat(3,1fr)} .card.doctor{grid-column:2} }
+  @media (min-width:52rem){ .projects{grid-template-columns:repeat(3,1fr)} .card.course{grid-column:span 2} }
   .card{
     position:relative; overflow:hidden;
     background:var(--bg); border:1px solid var(--line-2); border-radius:1rem;
@@ -128,7 +129,7 @@
     display:flex; flex-direction:column; align-items:center; gap:.7rem;
   }
   .card::before{content:""; position:absolute; top:0; left:0; right:0; height:4px; background:var(--c)}
-  .card.dani{--c:var(--dani)} .card.court{--c:var(--court)} .card.market{--c:var(--market)} .card.doctor{--c:var(--doctor)}
+  .card.dani{--c:var(--dani)} .card.court{--c:var(--court)} .card.market{--c:var(--market)} .card.doctor{--c:var(--doctor)} .card.course{--c:var(--course)}
   .card h2{margin:0}
   .native{font-size:1rem; color:var(--c); font-weight:700; margin:-.2rem 0 0}
   .card p{margin:.15rem 0 0; color:var(--fg-2); font-size:.94rem; line-height:1.6; max-width:34ch}
@@ -149,6 +150,10 @@
   .promo img{width:100%; height:100%; object-fit:cover; display:block}
   .promo .play{position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(180deg,rgba(0,0,0,.04),rgba(0,0,0,.34))}
   .promo .play svg{width:2.9rem; height:2.9rem; padding:.55rem; border-radius:50%; background:var(--c); color:#fff; box-shadow:0 6px 18px -6px var(--c)}
+  .promo.wide,.promo-frame.wide{max-width:100%; aspect-ratio:16/9}
+  .promo.wide .play{background:none; place-items:end start; padding:0 0 4.5% 5.2%}
+  .promo.wide .play svg{width:clamp(1.9rem,8vw,3.2rem); height:clamp(1.9rem,8vw,3.2rem)}
+  .card.course p{max-width:58ch}
   .promo:hover{border-color:var(--c)}
   .promo:focus-visible{outline:2px solid var(--c); outline-offset:2px}
 
@@ -307,6 +312,24 @@
         </div>
       </article>
 
+      <article class="card course" id="machine-learning">
+        <h2>Hands-on Machine Learning</h2>
+        <p class="native">A video course with Kaggle and Colab</p>
+        <p>Learn machine learning by doing it: open a notebook, run real code on real data, and test whether the result is any good. It starts with your first model and ends with your own AI app.</p>
+        <a class="promo wide" href="/ml-course-intro.mp4" data-video="/ml-course-intro.mp4" aria-label="Play the Hands-on Machine Learning intro video">
+          <img src="ml-course-preview.jpg" alt="" width="1280" height="720" loading="lazy" decoding="async">
+          <span class="play" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+          </span>
+        </a>
+        <ul class="tags">
+          <li>Real datasets</li>
+          <li>Free GPUs</li>
+          <li>Neural networks in PyTorch</li>
+          <li>LLMs &amp; RAG</li>
+        </ul>
+      </article>
+
     </div>
   </section>
 
@@ -361,6 +384,15 @@
   document.querySelectorAll('.promo').forEach(function (el) {
     el.addEventListener('click', function (e) {
       e.preventDefault();
+      if (el.dataset.video) {                      // self-hosted video
+        var v = document.createElement('video');
+        v.className = 'promo-frame wide';
+        v.src = el.dataset.video;
+        v.controls = true; v.autoplay = true; v.playsInline = true;
+        v.setAttribute('aria-label', 'Hands-on Machine Learning intro video');
+        el.replaceWith(v); v.focus();
+        return;
+      }
       var f = document.createElement('iframe');
       f.className = 'promo-frame';
       f.src = 'https://www.youtube-nocookie.com/embed/' + el.dataset.yt + '?autoplay=1&rel=0&playsinline=1';
